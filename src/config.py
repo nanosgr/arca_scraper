@@ -69,8 +69,8 @@ def cargar_empresas() -> list:
     if not EMPRESAS_FILE.exists():
         raise ValueError(
             f"Error: no se encontró {EMPRESAS_FILE}. "
-            "Creá el archivo con al menos una empresa representada "
-            "(ver README.md)."
+            "Crealo a partir de la plantilla: "
+            "cp config/empresas.example.json config/empresas.json"
         )
 
     with open(EMPRESAS_FILE, encoding='utf-8') as f:

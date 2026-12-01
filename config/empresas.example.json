@@ -1,0 +1,12 @@
+[
+  {
+    "cuit": "30-12345678-9",
+    "nombre": "EMPRESA EJEMPLO S.A.",
+    "odoo_company_id": 1
+  },
+  {
+    "cuit": "30-98765432-1",
+    "nombre": "OTRA EMPRESA S.R.L.",
+    "odoo_company_id": 2
+  }
+]

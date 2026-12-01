@@ -128,10 +128,11 @@ BROWSER_HEADLESS=true
 
 Además, crear/editar `config/empresas.json` con la lista de empresas
 representadas a procesar en cada corrida (CUIT, nombre y `odoo_company_id`
-de cada una). Este archivo va versionado en git — no requiere protección
-como el `.env`, ya que no contiene credenciales:
+de cada una). Este archivo no se versiona (está en `.gitignore`); se crea
+a partir de la plantilla:
 
 ```bash
+sudo -u arca cp /opt/arca_scraper/config/empresas.example.json /opt/arca_scraper/config/empresas.json
 sudo -u arca nano /opt/arca_scraper/config/empresas.json
 ```
 

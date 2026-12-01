@@ -155,8 +155,9 @@ con Odoo, poné igual algún valor numérico, no se usa):
 ```
 
 Para agregar una empresa nueva, alcanza con sumar una entrada más al array
-— no hace falta tocar código. Este archivo va versionado en git (no tiene
-credenciales, solo CUIT/nombre/company_id).
+— no hace falta tocar código. Este archivo NO se versiona (está en
+`.gitignore`): crealo copiando la plantilla
+`cp config/empresas.example.json config/empresas.json`.
 
 ### 2. Ajustar configuración (opcional)
 
