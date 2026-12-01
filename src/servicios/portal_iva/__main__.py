@@ -6,8 +6,9 @@ cada período a procesar (ver periodo.py), y si está configurado lo sube a Odoo
     python -m src.servicios.portal_iva
 
 Códigos de salida: 0 todo OK · 1 algún proceso falló · 2 descarga OK pero falló Odoo.
-Un período posterior bloqueado por ARCA (borrador sin presentar del período
-anterior) se informa como aviso y no cambia el código de salida.
+Un período bloqueado por ARCA (borrador abierto de otro período; ARCA admite
+uno solo por empresa) es aviso si la empresa descargó otro período, y falla
+si no descargó ninguno.
 """
 
 import logging
@@ -46,16 +47,15 @@ def resolver_periodos() -> list:
     return calcular_periodos(dia_corte=config.IVA_DIA_CORTE)
 
 
-def procesar(iva: PortalIVA, empresa, periodo: str, es_posterior: bool, logger):
+def procesar(iva: PortalIVA, empresa, periodo: str, logger):
     """
     Descarga el Libro de Compras de 'empresa' para 'periodo' y, si Odoo está
     configurado, lo sube. No propaga excepciones: main() debe seguir con lo
     que resta si algo falla acá. Devuelve un dict con el resultado para el
     resumen final.
 
-    'es_posterior' indica que hay un período anterior en la misma corrida: si
-    ARCA bloquea este por el borrador del anterior, es esperable y queda como
-    'bloqueado' (aviso) en vez de 'error'.
+    Si ARCA bloquea la declaración (borrador abierto de otro período) queda
+    como 'bloqueado'; main() decide después si es aviso o falla.
     """
     nombre = empresa['nombre']
     cuit = empresa['cuit']
@@ -83,12 +83,9 @@ def procesar(iva: PortalIVA, empresa, periodo: str, es_posterior: bool, logger):
             resultado['estado'] = 'ok'
 
     except DeclaracionBloqueada as e:
+        logger.warning(f"{nombre} ({cuit}) · {periodo}: bloqueado por ARCA. {e}")
+        resultado['estado'] = 'bloqueado'
         resultado['detalle'] = str(e)
-        if es_posterior:
-            logger.warning(f"{nombre} ({cuit}) · {periodo}: bloqueado por ARCA, se omite. {e}")
-            resultado['estado'] = 'bloqueado'
-        else:
-            logger.error(f"Error procesando {nombre} ({cuit}) · {periodo}: {e}")
 
     except Exception as e:
         logger.error(f"Error procesando {nombre} ({cuit}) · {periodo}: {e}")
@@ -122,11 +119,19 @@ def main():
 
             # Por empresa, los períodos en orden cronológico (el anterior primero)
             resultados = [
-                procesar(iva, empresa, periodo, i > 0, logger)
+                procesar(iva, empresa, periodo, logger)
                 for empresa in empresas
-                for i, periodo in enumerate(periodos)
+                for periodo in periodos
             ]
             iva.close()
+
+        # ARCA admite un solo borrador abierto por empresa: con dos períodos,
+        # que uno quede bloqueado por el borrador del otro es esperable. Solo
+        # es falla si la empresa no pudo descargar ningún período.
+        descargaron = {r['cuit'] for r in resultados if r['estado'] in ('ok', 'descargado', 'odoo_error')}
+        for r in resultados:
+            if r['estado'] == 'bloqueado' and r['cuit'] not in descargaron:
+                r['estado'] = 'error'
 
         # ── Resumen final ────────────────────────────────────────────
         ok = [r for r in resultados if r['estado'] == 'ok']
