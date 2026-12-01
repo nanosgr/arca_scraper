@@ -43,9 +43,10 @@ service-specific logic, so new services reuse the same login.
 
 1. `ArcaSession.__enter__` launches Chromium and runs `login()`
 2. `PortalIVA(arca).abrir()` opens "PORTAL IVA" in a new tab and waits for `#/init`
-3. Per company: `descargar_libro_compras(cuit, destino)` → `seleccionar_representado` (REST `token/relacion/{cuit}` + SPA reload) → nueva declaración → período → Registración → Libro Compras → importar desde ARCA → CSV (ZIP extracted)
-4. Upload to Odoo if configured; CSV in `data/libro_compras_<cuit>_<ts>.csv`, logs in `logs/`
-5. Exit code: 0 OK · 1 some company failed · 2 download OK but Odoo failed
+3. Períodos fiscales (`portal_iva/periodo.py`): up to day `IVA_DIA_CORTE` (default 10) both previous and current month, then only the current one; `IVA_PERIODO=MM/AAAA[,MM/AAAA]` forces them
+4. Per company and período (chronological): `descargar_libro_compras(cuit, destino, periodo)` → `seleccionar_representado` (REST `token/relacion/{cuit}` + SPA reload) → nueva declaración → select período in the combo → Registración → Libro Compras → importar desde ARCA → CSV (ZIP extracted)
+5. Upload to Odoo if configured; CSV in `data/libro_compras_<cuit>_<AAAAMM>_<ts>.csv`, logs in `logs/`
+6. Exit code: 0 OK · 1 some download failed · 2 download OK but Odoo failed. A later período blocked by ARCA (`DeclaracionBloqueada`, draft of the previous one) is a warning, not a failure
 
 ### Adding a new service
 

@@ -2,7 +2,8 @@
 Servicio Portal IVA (siapweb.cloud.afip.gob.ar → liva.afip.gob.ar).
 
 Flujo para descargar el Libro de Compras de un representado:
-    seleccionar_representado → ingresar_nueva_declaracion → ingresar_periodo →
+    seleccionar_representado → ingresar_nueva_declaracion → seleccionar_periodo →
+    ingresar_periodo →
     ingresar_registro_declaracion → navegar_libro_compras → importar_desde_arca →
     descargar_csv_libro_compras
 (encadenado en descargar_libro_compras()).
@@ -18,6 +19,10 @@ from src.servicios.base import ServicioArca
 from src.servicios.portal_iva.api import DOMINIO_COOKIES, IVAApiClient
 
 logger = logging.getLogger(__name__)
+
+
+class DeclaracionBloqueada(Exception):
+    """ARCA no deja abrir la declaración (p. ej. borrador sin presentar de otro período)."""
 
 
 class PortalIVA(ServicioArca):
@@ -70,16 +75,17 @@ class PortalIVA(ServicioArca):
             raise
 
     # ── Flujo completo ───────────────────────────────────────────────
-    def descargar_libro_compras(self, cuit: str, destino: Path) -> Path:
+    def descargar_libro_compras(self, cuit: str, destino: Path, periodo: str) -> Path:
         """
         Selecciona 'cuit' como representado y descarga su Libro de Compras
-        (importando antes desde ARCA) en 'destino'.
+        del 'periodo' (MM/AAAA), importando antes desde ARCA, en 'destino'.
 
         Returns:
             Path: ruta del CSV guardado
         """
         self.seleccionar_representado(cuit)
         self.ingresar_nueva_declaracion()
+        self.seleccionar_periodo(periodo)
         self.ingresar_periodo()
         self.ingresar_registro_declaracion()
         self.navegar_libro_compras()
@@ -112,6 +118,33 @@ class PortalIVA(ServicioArca):
         except Exception as e:
             logger.error(f"Error al ingresar a Nueva declaración jurada: {str(e)}")
             self.screenshot('nueva_declaracion_error')
+            raise
+
+    def seleccionar_periodo(self, periodo: str) -> None:
+        """
+        Elige 'periodo' (MM/AAAA) en el combo "Seleccioná un período fiscal".
+        El combo trae por defecto el mes en curso; si el período pedido no está
+        entre las opciones (p. ej. ya presentado), falla listando las disponibles.
+        """
+        self._requiere_abierto()
+        try:
+            combo = self.page.locator('select').first
+            combo.wait_for(state="visible", timeout=config.BROWSER_TIMEOUT)
+
+            opciones = [t.strip() for t in combo.locator('option').all_inner_texts()]
+            if periodo not in opciones:
+                raise Exception(
+                    f"El período {periodo} no está disponible en el Portal IVA "
+                    f"(opciones: {', '.join(opciones) or 'ninguna'})"
+                )
+
+            logger.info(f"Seleccionando período fiscal {periodo}...")
+            combo.select_option(label=periodo)
+            self.screenshot('periodo_seleccionado')
+
+        except Exception as e:
+            logger.error(f"Error al seleccionar período: {str(e)}")
+            self.screenshot('seleccionar_periodo_error')
             raise
 
     def ingresar_periodo(self) -> None:
@@ -182,7 +215,7 @@ class PortalIVA(ServicioArca):
             error_panel = self.page.locator('.panel-danger .panel-body').first
             if error_panel.count() > 0 and error_panel.is_visible():
                 mensaje = error_panel.inner_text().strip()
-                raise Exception(f"ARCA bloqueó la generación de la declaración: {mensaje}")
+                raise DeclaracionBloqueada(f"ARCA bloqueó la generación de la declaración: {mensaje}")
 
             logger.info("Esperando panel 'Libro Compras'...")
             panel = self.page.locator('#btnLibroCompras').first

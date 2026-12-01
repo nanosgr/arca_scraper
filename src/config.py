@@ -44,6 +44,12 @@ BROWSER_USER_AGENT = (
     "Chrome/124.0.0.0 Safari/537.36"
 )
 
+# Portal IVA: período fiscal a procesar. Hasta el día IVA_DIA_CORTE (inclusive)
+# se toma el mes anterior; después, el mes en curso. IVA_PERIODO (MM/AAAA)
+# fuerza un período puntual, por ejemplo para reprocesar un mes viejo.
+IVA_DIA_CORTE = int(os.getenv('IVA_DIA_CORTE', '10'))
+IVA_PERIODO = os.getenv('IVA_PERIODO') or None
+
 # Integración con Odoo: subida automática del CSV descargado al endpoint del
 # módulo l10n_ar_import_arca_excel (importa el Libro de Compras sin
 # intervención manual). Opcional: si no están las 2 variables, se omite el
