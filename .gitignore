@@ -37,3 +37,6 @@ Thumbs.db
 
 # Bundle CA generado en runtime
 src/certs/ca_bundle.pem
+
+# Config files
+config/empresas.json
