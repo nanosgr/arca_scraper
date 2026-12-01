@@ -4,32 +4,13 @@ Usa requests con el JSESSIONID extraído del browser Playwright.
 """
 
 import logging
-from pathlib import Path
 
-import certifi
-import requests
-from src import config
+from src.arca.http import crear_sesion_http
 
 logger = logging.getLogger(__name__)
 
-# El servidor de siapweb no envía el certificado intermedio de Sectigo (cadena incompleta).
-# Los navegadores lo resuelven solos vía AIA, pero requests no: armamos un bundle
-# certifi + intermedio para poder validar SSL sin desactivar la verificación.
-CERTS_DIR = Path(__file__).parent / "certs"
-INTERMEDIATE_CERTS = [CERTS_DIR / "sectigo_ov_r36.pem"]
-CA_BUNDLE = CERTS_DIR / "ca_bundle.pem"
-
-
-def _get_ca_bundle() -> str:
-    """Genera (si hace falta) y devuelve la ruta al bundle CA con los intermedios agregados."""
-    sources = [Path(certifi.where()), *INTERMEDIATE_CERTS]
-    if not CA_BUNDLE.exists() or any(
-        s.stat().st_mtime > CA_BUNDLE.stat().st_mtime for s in sources
-    ):
-        CA_BUNDLE.write_text("\n".join(s.read_text() for s in sources))
-    return str(CA_BUNDLE)
-
 BASE_URL = "https://siapweb.cloud.afip.gob.ar/iva/api"
+DOMINIO_COOKIES = "siapweb"
 
 HEADERS_BASE = {
     "Accept": "application/json, text/plain, */*",
@@ -41,14 +22,11 @@ HEADERS_BASE = {
 class IVAApiClient:
     """
     Cliente para la API REST del Portal IVA.
-    Se instancia con las cookies del browser Playwright después de navegar al Portal IVA.
+    Se instancia con las cookies del browser Playwright después de abrir el Portal IVA.
     """
 
     def __init__(self, cookies: dict):
-        self.session = requests.Session()
-        self.session.verify = _get_ca_bundle()
-        self.session.cookies.update(cookies)
-        self.session.headers.update(HEADERS_BASE)
+        self.session = crear_sesion_http(cookies, HEADERS_BASE)
 
     def seleccionar_representado(self, cuit: str) -> None:
         """

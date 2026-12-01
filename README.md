@@ -170,26 +170,17 @@ Puedes modificar `src/config.py` para:
 
 ### Ejecución básica
 
-Para descargar todos los comprobantes recibidos:
+Para descargar el Libro de Compras de cada empresa de `config/empresas.json` (Portal IVA):
 
 ```bash
-python -m src.scraper
+python -m src.servicios.portal_iva
 ```
+
+`python -m src.scraper` sigue funcionando como alias (lo usan systemd y cron).
 
 ### Ver el navegador en acción
 
 Por defecto, el navegador se ejecuta en modo visible (`BROWSER_HEADLESS = False` en `config.py`). Esto te permite ver qué está haciendo el scraper. Para ejecutarlo sin interfaz gráfica (más rápido), cambia a `True`.
-
-### Personalizar fechas
-
-Para descargar comprobantes de un período específico, edita `src/scraper.py` en la función `main()`:
-
-```python
-# Descomentar y ajustar estas líneas:
-fecha_desde = "01/01/2024"
-fecha_hasta = "31/12/2024"
-archivo_descargado = downloader.download_comprobantes_recibidos(fecha_desde, fecha_hasta)
-```
 
 ## Estructura del Proyecto
 
@@ -198,9 +189,17 @@ arca_scraper/
 ├── src/
 │   ├── __init__.py         # Inicialización del paquete
 │   ├── config.py           # Configuración y credenciales
-│   ├── authenticator.py    # Lógica de autenticación
-│   ├── downloader.py       # Lógica de descarga
-│   └── scraper.py          # Script principal
+│   ├── arca/               # Acceso común a ARCA (navegador, login, abrir servicios)
+│   │   ├── session.py      # ArcaSession
+│   │   ├── browser.py      # Lanzamiento de Chromium
+│   │   ├── pagina.py       # Helpers de debug y esperas
+│   │   └── http.py         # Sesiones requests con las cookies del navegador
+│   ├── servicios/          # Un paquete por servicio de ARCA
+│   │   ├── base.py         # ServicioArca (clase base)
+│   │   └── portal_iva/     # Portal IVA: Libro de Compras (python -m src.servicios.portal_iva)
+│   ├── odoo_uploader.py    # Subida del CSV a Odoo
+│   ├── downloader.py       # Descarga legacy de Mis Comprobantes (sin uso)
+│   └── scraper.py          # Alias del entry point de Portal IVA
 ├── data/                   # Archivos CSV descargados
 ├── logs/                   # Logs de ejecución
 ├── tests/                  # Tests (futuro)
@@ -227,7 +226,7 @@ Asegúrate de haber creado el archivo `.env` con tus credenciales correctas.
 
 1. Verifica que tus credenciales sean correctas
 2. Revisa el screenshot generado en `logs/login_error.png`
-3. Es posible que los selectores del formulario hayan cambiado. Revisa `src/authenticator.py`
+3. Es posible que los selectores del formulario hayan cambiado. Revisa `src/arca/session.py`
 
 ### El navegador no abre
 
@@ -240,7 +239,7 @@ El sitio de ARCA puede cambiar su estructura HTML. Si esto sucede:
 
 1. Ejecuta el scraper en modo visible (headless=False)
 2. Inspecciona los elementos con las DevTools del navegador
-3. Actualiza los selectores en `src/authenticator.py` y `src/downloader.py`
+3. Actualiza los selectores en `src/arca/session.py` (login) y en `src/servicios/<servicio>/servicio.py`
 
 ## Ejecución en servidor Linux sin escritorio gráfico
 
